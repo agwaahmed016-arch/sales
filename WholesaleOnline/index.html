@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام مبيعات الجملة والمخزن (أونلاين)</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --navy: #0f172a;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #16a34a;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+
+    .topbar {
+      background: var(--navy);
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    }
+    .brand { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; display: inline-block; }
+    .status-dot.offline { background: #ef4444; }
+
+    .mode-switch { display: flex; background: rgba(255,255,255,0.12); border-radius: 10px; padding: 4px; gap: 4px; }
+    .mode-btn {
+      border: none; background: transparent; color: #cbd5e1; padding: 8px 16px;
+      border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; transition: 0.2s;
+    }
+    .mode-btn.active { background: var(--primary); color: #fff; }
+
+    .container { max-width: 1180px; margin: 20px auto; padding: 0 16px; }
+
+    .lock-card {
+      max-width: 420px;
+      margin: 50px auto;
+      background: #fff;
+      border-radius: 18px;
+      padding: 32px 26px;
+      text-align: center;
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+    .lock-icon {
+      width: 60px; height: 60px; border-radius: 50%; background: #f1f5f9;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px; margin: 0 auto 14px auto;
+    }
+    .pin-input {
+      text-align: center; font-size: 22px; letter-spacing: 6px; font-weight: 800;
+      padding: 13px; margin: 14px 0; border-radius: 12px; border: 2px solid var(--border);
+    }
+    .pin-input:focus { border-color: var(--primary); outline: none; }
+
+    .wifi-banner {
+      background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;
+      padding: 14px 18px; border-radius: var(--radius); margin-bottom: 18px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
+    }
+    .wifi-url {
+      font-family: monospace; font-size: 14px; font-weight: 700; direction: ltr;
+      background: #fff; padding: 6px 12px; border-radius: 8px; border: 1px solid #6ee7b7;
+      word-break: break-all;
+    }
+    .qr-mini-wrap {
+      display: flex; align-items: center; gap: 12px; background: #fff;
+      padding: 8px 12px; border-radius: 12px; border: 1px solid #6ee7b7;
+    }
+    #qrMiniBox svg { display: block; width: 78px; height: 78px; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px;
+    }
+    .modal-card {
+      background: #fff; border-radius: 18px; padding: 26px; max-width: 390px; width: 100%;
+      text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+    }
+    #qrLargeBox {
+      background: #fff; padding: 14px; border: 2px solid var(--border); border-radius: 14px;
+      display: inline-block; margin: 14px 0;
+    }
+    #qrLargeBox svg { display: block; width: 240px; height: 240px; }
+
+    .card {
+      background: var(--card); border-radius: var(--radius); padding: 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05); border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .card-header-row {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; margin-bottom: 16px;
+    }
+    .card-title { font-size: 17px; font-weight: 700; margin: 0 0 16px 0; color: var(--navy); }
+    .card-header-row .card-title { margin-bottom: 0; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 14px; background: #fff; color: var(--text); outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15,118,110,0.12); }
+
+    .btn {
+      border: none; border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: 700;
+      cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #15803d; }
+    .btn-excel { background: #15803d; color: #fff; }
+    .btn-excel:hover { background: #166534; }
+    .btn-warning { background: #fef3c7; color: #b45309; }
+    .btn-warning:hover { background: #fde68a; }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-danger:hover { background: #fecaca; }
+    .btn-outline { background: #f1f5f9; color: var(--text); }
+    .btn-outline:hover { background: #e2e8f0; }
+    .btn-block { width: 100%; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--border); font-size: 14px; }
+    th { background: #f8fafc; color: var(--muted); font-weight: 700; }
+
+    .badge {
+      padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; display: inline-block;
+    }
+    .badge-pending { background: #fef3c7; color: #b45309; }
+    .badge-completed { background: #dcfce7; color: #15803d; }
+    .badge-rep { background: #e0f2fe; color: #0369a1; }
+
+    .stat-box { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    .stat-label { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .stat-val { font-size: 22px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .tab-btn {
+      padding: 9px 16px; border-radius: 10px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer; font-weight: 700; color: var(--muted);
+    }
+    .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    .order-card {
+      border: 2px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 14px;
+      background: #fff; transition: 0.2s;
+    }
+    .order-card:hover { border-color: var(--primary); }
+    .order-header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; padding-bottom: 12px; border-bottom: 1px dashed var(--border);
+    }
+    .customer-big { font-size: 19px; font-weight: 800; color: var(--navy); }
+    .total-big { font-size: 20px; font-weight: 800; color: var(--primary); }
+
+    .edit-box {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px;
+      padding: 16px; margin-top: 12px;
+    }
+
+    .toast {
+      position: fixed; bottom: 20px; left: 20px; background: var(--navy); color: #fff;
+      padding: 13px 20px; border-radius: 12px; font-weight: 600; z-index: 999;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2); display: none;
+    }
+
+    #printArea { display: none; }
+
+    @media print {
+      #appWrapper, .toast, .modal-backdrop { display: none !important; }
+      #printArea {
+        display: block !important;
+        padding: 16px;
+        color: #000;
+        background: #fff;
+      }
+      .inv-box { border: 2px solid #000; padding: 20px; border-radius: 8px; }
+      .inv-head { display: flex; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 14px; }
+      .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; font-size: 15px; }
+      .inv-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+      .inv-table th, .inv-table td { border: 1px solid #000; padding: 9px; text-align: right; font-size: 14px; }
+      .inv-table th { background: #eee !important; -webkit-print-color-adjust: exact; }
+      .inv-totals { margin-top: 16px; text-align: left; font-size: 17px; font-weight: 800; }
+      .inv-sign { display: flex; justify-content: space-between; margin-top: 40px; padding-top: 14px; border-top: 1px dashed #666; font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="appWrapper">
+    <div class="topbar">
+      <div class="brand">
+        <span id="connDot" class="status-dot offline"></span>
+        <span>نظام مبيعات الجملة <small id="connLabel" style="font-size:12px; color:#94a3b8;">(جاري الاتصال...)</small></span>
+      </div>
+      <div class="mode-switch">
+        <button id="btnModeRep" class="mode-btn" onclick="switchMode('rep')">📱 شاشة المندوب</button>
+        <button id="btnModeAdmin" class="mode-btn" onclick="switchMode('admin')">🖥️ شاشة الإدارة</button>
+        <button id="btnLockAdmin" class="mode-btn" style="display:none; background:rgba(220,38,38,0.25); color:#fecaca;" onclick="lockAdmin()" title="قفل شاشة الإدارة">🔒 قفل</button>
+      </div>
+    </div>
+
+    <div class="container">
+
+      <!-- ==================== شاشة المندوب (الموبايل) ==================== -->
+      <div id="viewRep" style="display:none;">
+        <div class="card">
+          <h3 class="card-title">1. بيانات المندوب والزبون</h3>
+          <div class="grid-3">
+            <div>
+              <label>اسم المندوب (البائع)</label>
+              <select id="repSelect" onchange="saveSelectedRep()"></select>
+            </div>
+            <div>
+              <label>اسم الزبون *</label>
+              <input type="text" id="custName" placeholder="مثال: الحاج سيد المنصوري" />
+            </div>
+            <div>
+              <label>رقم تليفون الزبون</label>
+              <input type="tel" id="custPhone" placeholder="010xxxxxxxx" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">2. تسجيل أصناف الأوردر</h3>
+          <div class="grid-3" style="align-items: end;">
+            <div>
+              <label>اختر الصنف (المتاح بالمخزن)</label>
+              <select id="prodSelect"></select>
+            </div>
+            <div>
+              <label>الكمية المطلوبة</label>
+              <input type="number" id="prodQty" min="1" placeholder="مثال: 1000" />
+            </div>
+            <div>
+              <button class="btn btn-outline btn-block" onclick="addToCart()">+ إضافة للأوردر</button>
+            </div>
+          </div>
+
+          <div id="cartContainer" style="margin-top: 16px; display:none;">
+            <table>
+              <thead>
+                <tr>
+                  <th>الصنف</th>
+                  <th>الكمية</th>
+                  <th>السعر</th>
+                  <th>الإجمالي</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="cartBody"></tbody>
+            </table>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; padding-top:12px; border-top:2px solid var(--border);">
+              <span style="font-weight:700; font-size:16px;">إجمالي حساب الأوردر:</span>
+              <span id="cartTotal" class="total-big">0 ج.م</span>
+            </div>
+            <button class="btn btn-primary btn-block" style="margin-top:14px; padding:14px; font-size:17px;" onclick="submitOrder()">
+              🚀 إرسال الأوردر لمكتب الإدارة أونلاين
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">أوردراتي المسجلة</h3>
+          <div id="repOrdersList"></div>
+        </div>
+      </div>
+
+      <!-- ==================== شاشة قفل الإدارة ==================== -->
+      <div id="viewAdminLock" style="display:none;">
+        <div class="lock-card">
+          <div class="lock-icon">🔒</div>
+          <h3 style="margin:0 0 6px 0; color:var(--navy); font-size:20px;">شاشة الإدارة محمية</h3>
+          <p style="margin:0 0 14px 0; color:var(--muted); font-size:14px;">أدخل كلمة سر الإدارة للمتابعة</p>
+          <input
+            type="password"
+            id="adminPinInput"
+            class="pin-input"
+            placeholder="••••"
+            onkeydown="if(event.key==='Enter') unlockAdmin()"
+          />
+          <button class="btn btn-primary btn-block" style="padding:13px; font-size:16px;" onclick="unlockAdmin()">
+            🔓 دخول لشاشة الإدارة
+          </button>
+          <button class="btn btn-outline btn-block" style="margin-top:10px;" onclick="switchMode('rep')">
+            العودة لشاشة المندوب
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== شاشة الإدارة (كمبيوتر المكتب) ==================== -->
+      <div id="viewAdmin" style="display:none;">
+        <div class="wifi-banner">
+          <div>
+            <strong>🌐 رابط دخول المندوبين أونلاين (يعمل بباقة الموبايل أو الواي فاي):</strong>
+            <span style="font-size:13px; display:block; margin-top:2px;">صوّر كود الـ QR بكاميرا الموبايل أو ابعت الرابط للمندوبين:</span>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px;">
+              <span id="wifiLinkText" class="wifi-url"></span>
+              <button class="btn btn-primary" style="padding:6px 12px; font-size:13px;" onclick="copyWifiUrl()">نسخ الرابط</button>
+              <button class="btn btn-outline" style="padding:6px 12px; font-size:13px; background:#fff;" onclick="changeAdminPin()">🔑 تغيير كلمة السر</button>
+            </div>
+          </div>
+
+          <div class="qr-mini-wrap">
+            <div id="qrMiniBox" title="كود دخول المندوبين"></div>
+            <div>
+              <div style="font-size:12px; font-weight:700; color:var(--navy); margin-bottom:6px;">📱 دخول سريع بالكاميرا</div>
+              <button class="btn btn-primary" style="padding:6px 12px; font-size:12px;" onclick="openQrModal()">🔍 تكبير الكود</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-4" style="margin-bottom: 18px;">
+          <div class="stat-box">
+            <div class="stat-label">أوردرات في انتظار الزبون</div>
+            <div id="statPending" class="stat-val" style="color:var(--warning);">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">إجمالي المبيعات المحصلة</div>
+            <div id="statRevenue" class="stat-val" style="color:var(--success);">0 ج.م</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">صافي عمولات المندوبين</div>
+            <div id="statNetComm" class="stat-val" style="color:var(--primary);">0 ج.م</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">إجمالي قطع المخزن</div>
+            <div id="statStock" class="stat-val">0</div>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <button class="tab-btn active" id="tabPending" onclick="switchAdminTab('pending')">📥 أوردرات الزبائن (الاستقبال)</button>
+          <button class="tab-btn" id="tabCompleted" onclick="switchAdminTab('completed')">✅ سجل المحصّل</button>
+          <button class="tab-btn" id="tabStock" onclick="switchAdminTab('stock')">📦 المخزن والبضاعة</button>
+          <button class="tab-btn" id="tabReps" onclick="switchAdminTab('reps')">👥 العمولات والمسحوبات</button>
+        </div>
+
+        <!-- تبويب 1: أوردرات الزبائن المعلقة -->
+        <div id="adminTabPending">
+          <div class="card" style="background:#f8fafc;">
+            <label style="font-size:15px; color:var(--navy);">🔍 بحث فوري عن زبون داخل المكتب (بالاسم أو رقم التليفون):</label>
+            <input type="text" id="adminSearch" oninput="renderAdmin()" placeholder="اكتب اسم الزبون هنا بمجرد دخوله..." style="font-size:17px; padding:13px;" />
+          </div>
+          <div id="pendingOrdersList"></div>
+        </div>
+
+        <!-- تبويب 2: سجل المحصل -->
+        <div id="adminTabCompleted" style="display:none;">
+          <div class="card">
+            <div class="card-header-row">
+              <h3 class="card-title">الأوردرات التي تم تسليمها وتحصيلها</h3>
+              <button class="btn btn-excel" onclick="exportSalesCsv()">📥 تصدير كشف المبيعات (Excel)</button>
+            </div>
+            <div id="completedOrdersList"></div>
+          </div>
+        </div>
+
+        <!-- تبويب 3: المخزن -->
+        <div id="adminTabStock" style="display:none;">
+          <div class="card">
+            <h3 class="card-title">إضافة صنف جديد للمخزن</h3>
+            <div class="grid-3" style="align-items:end;">
+              <div>
+                <label>اسم الصنف</label>
+                <input type="text" id="newProdName" placeholder="مثال: سويت شيرت ميلتون" />
+              </div>
+              <div>
+                <label>سعر الجملة (ج.م)</label>
+                <input type="number" id="newProdPrice" placeholder="250" />
+              </div>
+              <div>
+                <label>الكمية الواردة</label>
+                <input type="number" id="newProdStock" placeholder="1000" />
+              </div>
+            </div>
+            <button class="btn btn-primary" style="margin-top:12px;" onclick="addNewProduct()">+ حفظ الصنف في المخزن</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <h3 class="card-title">جرد المخزن الحالي وتزويد الكميات</h3>
+              <button class="btn btn-excel" onclick="exportStockCsv()">📥 تصدير جرد المخزن (Excel)</button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>الصنف</th>
+                  <th>سعر الجملة</th>
+                  <th>الرصيد الفعلي</th>
+                  <th>محجوز بأوردرات معلقة</th>
+                  <th>المتاح للبيع</th>
+                  <th>تزويد رصيد</th>
+                </tr>
+              </thead>
+              <tbody id="stockTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- تبويب 4: حسابات المندوبين والعمولات والمسحوبات -->
+        <div id="adminTabReps" style="display:none;">
+          <div class="grid-2">
+            <div class="card">
+              <h3 class="card-title">➕ إضافة مندوب جديد</h3>
+              <div style="margin-bottom:10px;">
+                <label>اسم المندوب / العامل</label>
+                <input type="text" id="newRepName" placeholder="الاسم ثلاثي أو ثنائي" />
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label>نظام العمولة</label>
+                  <select id="newRepCommType">
+                    <option value="percent">نسبة مئوية من المبيعات (%)</option>
+                    <option value="per_piece">مبلغ ثابت على كل قطعة (ج.م)</option>
+                  </select>
+                </div>
+                <div>
+                  <label>قيمة العمولة (% أو ج.م)</label>
+                  <input type="number" id="newRepCommVal" step="0.5" placeholder="مثال: 2 أو 5" />
+                </div>
+              </div>
+              <button class="btn btn-primary btn-block" style="margin-top:12px;" onclick="addRep()">حفظ المندوب</button>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title">💸 تسجيل مسحوبات / سلفة لمندوب</h3>
+              <div style="margin-bottom:10px;">
+                <label>اختر المندوب</label>
+                <select id="wdRepSelect"></select>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label>المبلغ المسحوب (ج.م)</label>
+                  <input type="number" id="wdAmount" placeholder="مثال: 500" />
+                </div>
+                <div>
+                  <label>ملاحظة / البيان</label>
+                  <input type="text" id="wdNote" placeholder="سلفة / مصاريف..." />
+                </div>
+              </div>
+              <button class="btn btn-warning btn-block" style="margin-top:12px;" onclick="addWithdrawal()">تسجيل السحب وخصمه من الحساب</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <h3 class="card-title">📊 كشف حسابات المندوبين (العمولات والمسحوبات والصافي)</h3>
+              <button class="btn btn-excel" onclick="exportRepsCsv()">📥 تصدير حسابات المندوبين (Excel)</button>
+            </div>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>المندوب</th>
+                    <th>نظام العمولة</th>
+                    <th>القطع المباعة</th>
+                    <th>المبيعات المحصلة</th>
+                    <th>إجمالي العمولات</th>
+                    <th>إجمالي المسحوبات</th>
+                    <th>صافي المستحق</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody id="repsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title">🧾 سجل حركات المسحوبات والسُلف</h3>
+            <div id="withdrawalsList"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- نافذة تكبير كود QR للمندوبين -->
+  <div id="qrModal" class="modal-backdrop" onclick="if(event.target===this) closeQrModal()">
+    <div class="modal-card">
+      <h3 style="margin:0 0 6px 0; color:var(--navy);">📱 امسح الكود بكاميرا الموبايل</h3>
+      <p style="margin:0; font-size:13px; color:var(--muted);">يفتح شاشة المندوب أونلاين فوراً</p>
+      <div id="qrLargeBox"></div>
+      <div id="qrModalUrl" class="wifi-url" style="margin-bottom:14px; font-size:13px;"></div>
+      <button class="btn btn-primary btn-block" onclick="closeQrModal()">إغلاق</button>
+    </div>
+  </div>
+
+  <div id="printArea"></div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const FIREBASE_DB_URL = "https://wholesale-app-9ada4-default-rtdb.firebaseio.com";
+
+    const DEFAULT_STATE = {
+      adminPin: "1234",
+      reps: [
+        { id: "rep_1", name: "أحمد محمد", commissionType: "percent", commissionValue: 2.0 },
+        { id: "rep_2", name: "محمود علي", commissionType: "percent", commissionValue: 2.0 },
+        { id: "rep_3", name: "كريم حسن", commissionType: "per_piece", commissionValue: 5.0 },
+        { id: "rep_4", name: "مصطفى إبراهيم", commissionType: "percent", commissionValue: 2.5 },
+        { id: "rep_5", name: "عمر خالد", commissionType: "per_piece", commissionValue: 4.0 }
+      ],
+      products: [
+        { id: "prod_1", name: "هودي قطن ثقيل", price: 350, stock: 5000 },
+        { id: "prod_2", name: "تيشيرت أوفر سايز", price: 200, stock: 4000 },
+        { id: "prod_3", name: "بنطلون سويت بانتس", price: 280, stock: 3000 },
+        { id: "prod_4", name: "جاكيت وتربروف", price: 550, stock: 1500 }
+      ],
+      orders: [],
+      withdrawals: []
+    };
+
+    let appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    let dbRef = null;
+    let cart = [];
+    let currentMode = window.location.hash === "#admin" ? "admin" : "rep";
+    let currentAdminTab = "pending";
+    let lastPendingCount = null;
+    let editingOrderDraft = null;
+    let lastRenderedQrUrl = "";
+
+    function toArray(val) {
+      if (!val) return [];
+      if (Array.isArray(val)) return val.filter(Boolean);
+      return Object.values(val).filter(Boolean);
+    }
+
+    function normalizeState(raw) {
+      const s = raw || {};
+      const orders = toArray(s.orders).map(o => ({
+        ...o,
+        items: toArray(o.items)
+      }));
+      const reps = toArray(s.reps).map(r => ({
+        commissionType: "percent",
+        commissionValue: 0,
+        ...r
+      }));
+      return {
+        adminPin: s.adminPin ? String(s.adminPin) : "1234",
+        reps,
+        products: toArray(s.products),
+        orders,
+        withdrawals: toArray(s.withdrawals)
+      };
+    }
+
+    function formatNow() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      let h = d.getHours();
+      const ampm = h >= 12 ? "PM" : "AM";
+      h = h % 12 || 12;
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(h)}:${pad(d.getMinutes())} ${ampm}`;
+    }
+
+    function round2(num) {
+      return Math.round(num * 100) / 100;
+    }
+
+    function esc(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.background = isError ? "#dc2626" : "#0f172a";
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 3200);
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      } catch (e) {}
+    }
+
+    // ==================== مولد QR Code محلي ====================
+    const QRGenerator = (() => {
+      const EXP = new Uint8Array(256);
+      const LOG = new Uint8Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = x;
+        LOG[x] = i;
+        x <<= 1;
+        if (x & 256) x ^= 285;
+      }
+
+      const VERSIONS = [
+        null,
+        { ver: 1, dataBytes: 19, ecBytes: 7 },
+        { ver: 2, dataBytes: 34, ecBytes: 10 },
+        { ver: 3, dataBytes: 55, ecBytes: 15 },
+        { ver: 4, dataBytes: 80, ecBytes: 20 },
+        { ver: 5, dataBytes: 108, ecBytes: 26 }
+      ];
+
+      function rsPoly(ecCount) {
+        let poly = [1];
+        for (let i = 0; i < ecCount; i++) {
+          const next = new Array(poly.length + 1).fill(0);
+          for (let j = 0; j < poly.length; j++) {
+            next[j] ^= poly[j];
+            next[j + 1] ^= EXP[(LOG[poly[j]] + i) % 255];
+          }
+          poly = next;
+        }
+        return poly;
+      }
+
+      function rsEncode(data, ecCount) {
+        const poly = rsPoly(ecCount);
+        const buf = new Uint8Array(data.length + ecCount);
+        buf.set(data);
+        for (let i = 0; i < data.length; i++) {
+          const coef = buf[i];
+          if (coef !== 0) {
+            for (let j = 1; j < poly.length; j++) {
+              buf[i + j] ^= EXP[(LOG[poly[j]] + LOG[coef]) % 255];
+            }
+          }
+        }
+        return buf.slice(data.length);
+      }
+
+      function toSvg(text) {
+        const bytes = new TextEncoder().encode(text);
+        const spec = VERSIONS.slice(1).find(v => bytes.length + 2 <= v.dataBytes);
+        if (!spec) return "";
+
+        const ver = spec.ver;
+        const size = 17 + ver * 4;
+
+        const bits = [];
+        const pushBits = (val, len) => {
+          for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+        };
+        pushBits(4, 4);
+        pushBits(bytes.length, 8);
+        for (const b of bytes) pushBits(b, 8);
+        const maxBits = spec.dataBytes * 8;
+        pushBits(0, Math.min(4, maxBits - bits.length));
+        while (bits.length % 8 !== 0) bits.push(0);
+
+        const dataCW = new Uint8Array(spec.dataBytes);
+        for (let i = 0; i < bits.length / 8; i++) {
+          let byteVal = 0;
+          for (let b = 0; b < 8; b++) byteVal = (byteVal << 1) | bits[i * 8 + b];
+          dataCW[i] = byteVal;
+        }
+        const pads = [0xEC, 0x11];
+        for (let i = bits.length / 8, p = 0; i < spec.dataBytes; i++, p ^= 1) {
+          dataCW[i] = pads[p];
+        }
+
+        const ecCW = rsEncode(dataCW, spec.ecBytes);
+        const allCW = new Uint8Array(dataCW.length + ecCW.length);
+        allCW.set(dataCW);
+        allCW.set(ecCW, dataCW.length);
+
+        const mod = Array.from({ length: size }, () => new Uint8Array(size));
+        const fn = Array.from({ length: size }, () => new Uint8Array(size));
+        const setFn = (y, x, dark) => {
+          if (y >= 0 && y < size && x >= 0 && x < size) {
+            mod[y][x] = dark ? 1 : 0;
+            fn[y][x] = 1;
+          }
+        };
+
+        [[0, 0], [0, size - 7], [size - 7, 0]].forEach(([fy, fx]) => {
+          for (let dy = -1; dy <= 7; dy++) {
+            for (let dx = -1; dx <= 7; dx++) {
+              const dist = Math.max(Math.abs(dx - 3), Math.abs(dy - 3));
+              setFn(fy + dy, fx + dx, dist !== 2 && dist !== 4);
+            }
+          }
+        });
+
+        if (ver >= 2) {
+          const centers = [6, size - 7];
+          for (const cy of centers) {
+            for (const cx of centers) {
+              if (fn[cy][cx]) continue;
+              for (let dy = -2; dy <= 2; dy++) {
+                for (let dx = -2; dx <= 2; dx++) {
+                  setFn(cy + dy, cx + dx, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+                }
+              }
+            }
+          }
+        }
+
+        for (let i = 8; i < size - 8; i++) {
+          setFn(6, i, i % 2 === 0);
+          setFn(i, 6, i % 2 === 0);
+        }
+
+        setFn(size - 8, 8, true);
+        for (let i = 0; i < 9; i++) {
+          if (i !== 6) { setFn(8, i, false); setFn(i, 8, false); }
+        }
+        for (let i = 0; i < 8; i++) {
+          setFn(8, size - 8 + i, false);
+          if (i < 7) setFn(size - 7 + i, 8, false);
+        }
+
+        let bitIdx = 0;
+        let upward = true;
+        for (let right = size - 1; right >= 1; right -= 2) {
+          if (right === 6) right = 5;
+          for (let vert = 0; vert < size; vert++) {
+            const y = upward ? size - 1 - vert : vert;
+            for (let j = 0; j < 2; j++) {
+              const x = right - j;
+              if (!fn[y][x]) {
+                const bytePos = bitIdx >> 3;
+                const bitPos = 7 - (bitIdx & 7);
+                const bit = bytePos < allCW.length ? ((allCW[bytePos] >> bitPos) & 1) : 0;
+                const mask = ((y + x) % 2 === 0) ? 1 : 0;
+                mod[y][x] = bit ^ mask;
+                bitIdx++;
+              }
+            }
+          }
+          upward = !upward;
+        }
+
+        const fmt = 0x77C4;
+        for (let i = 0; i < 15; i++) {
+          const bit = (fmt >> i) & 1;
+          if (i < 6) mod[8][i] = bit;
+          else if (i === 6) mod[8][7] = bit;
+          else if (i === 7) mod[8][8] = bit;
+          else if (i === 8) mod[7][8] = bit;
+          else mod[14 - i][8] = bit;
+
+          if (i < 7) mod[size - 1 - i][8] = bit;
+          else mod[8][size - 15 + i] = bit;
+        }
+
+        const quiet = 3;
+        const dim = size + quiet * 2;
+        let paths = "";
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            if (mod[y][x]) paths += `M${x + quiet},${y + quiet}h1v1h-1z`;
+          }
+        }
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" shape-rendering="crispEdges"><rect width="${dim}" height="${dim}" fill="#ffffff"/><path d="${paths}" fill="#0f172a"/></svg>`;
+      }
+
+      return { toSvg };
+    })();
+
+    function getRepShareUrl() {
+      const base = window.location.href.split("#")[0];
+      return base + "#rep";
+    }
+
+    function updateQrCodes() {
+      const repUrl = getRepShareUrl();
+      document.getElementById("wifiLinkText").textContent = repUrl;
+      if (repUrl === lastRenderedQrUrl) return;
+      lastRenderedQrUrl = repUrl;
+      const svg = QRGenerator.toSvg(repUrl);
+      const mini = document.getElementById("qrMiniBox");
+      const large = document.getElementById("qrLargeBox");
+      const modalUrl = document.getElementById("qrModalUrl");
+      if (mini) mini.innerHTML = svg;
+      if (large) large.innerHTML = svg;
+      if (modalUrl) modalUrl.textContent = repUrl;
+    }
+
+    function openQrModal() {
+      updateQrCodes();
+      document.getElementById("qrModal").style.display = "flex";
+    }
+
+    function closeQrModal() {
+      document.getElementById("qrModal").style.display = "none";
+    }
+
+    // ==================== اتصال Firebase اللحظي ====================
+    function initFirebase() {
+      try {
+        firebase.initializeApp({ databaseURL: FIREBASE_DB_URL.replace(/\/$/, "") });
+        const db = firebase.database();
+        dbRef = db.ref("wholesale_system");
+
+        db.ref(".info/connected").on("value", snap => {
+          const isOnline = snap.val() === true;
+          document.getElementById("connDot").classList.toggle("offline", !isOnline);
+          document.getElementById("connLabel").textContent = isOnline ? "(متصل أونلاين)" : "(جاري إعادة الاتصال...)";
+        });
+
+        dbRef.on("value", snapshot => {
+          const val = snapshot.val();
+          if (!val) {
+            dbRef.set(DEFAULT_STATE);
+            return;
+          }
+          const normalized = normalizeState(val);
+
+          const savedPin = getAdminPin();
+          if (savedPin && savedPin !== normalized.adminPin) {
+            setAdminPin("");
+            if (currentMode === "admin") switchMode("admin");
+          }
+
+          const pendingNow = normalized.orders.filter(o => o.status === "pending").length;
+          if (currentMode === "admin" && isAdminUnlocked() && lastPendingCount !== null && pendingNow > lastPendingCount) {
+            playBeep();
+            showToast("🔔 وصل أوردر جديد من أحد المندوبين!");
+          }
+          lastPendingCount = pendingNow;
+
+          appState = normalized;
+          if (currentMode === "admin" && editingOrderDraft !== null) {
+            updateTopStatsOnly();
+            return;
+          }
+          renderAll();
+        });
+      } catch (err) {
+        showToast("خطأ في الاتصال بقاعدة البيانات: " + err.message, true);
+      }
+    }
+
+    async function mutateState(mutatorFn) {
+      if (!dbRef) return false;
+      let customError = null;
+      await dbRef.transaction(currentRaw => {
+        const state = normalizeState(currentRaw || DEFAULT_STATE);
+        const err = mutatorFn(state);
+        if (err) {
+          customError = err;
+          return;
+        }
+        return state;
+      });
+      if (customError) {
+        showToast(customError, true);
+        return false;
+      }
+      return true;
+    }
+
+    // ==================== قفل وكلمة سر الإدارة ====================
+    function getAdminPin() {
+      return sessionStorage.getItem("wholesaleAdminPin") || "";
+    }
+
+    function setAdminPin(pin) {
+      if (pin) sessionStorage.setItem("wholesaleAdminPin", pin);
+      else sessionStorage.removeItem("wholesaleAdminPin");
+    }
+
+    function isAdminUnlocked() {
+      const p = getAdminPin();
+      return p !== "" && p === appState.adminPin;
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      window.location.hash = mode;
+
+      const unlocked = isAdminUnlocked();
+      document.getElementById("btnModeRep").classList.toggle("active", mode === "rep");
+      document.getElementById("btnModeAdmin").classList.toggle("active", mode === "admin");
+      document.getElementById("btnLockAdmin").style.display = unlocked ? "inline-flex" : "none";
+
+      if (mode === "rep") {
+        document.getElementById("viewRep").style.display = "block";
+        document.getElementById("viewAdminLock").style.display = "none";
+        document.getElementById("viewAdmin").style.display = "none";
+        renderRep();
+      } else {
+        document.getElementById("viewRep").style.display = "none";
+        if (!unlocked) {
+          document.getElementById("viewAdminLock").style.display = "block";
+          document.getElementById("viewAdmin").style.display = "none";
+          setTimeout(() => {
+            const inp = document.getElementById("adminPinInput");
+            if (inp) inp.focus();
+          }, 50);
+        } else {
+          document.getElementById("viewAdminLock").style.display = "none";
+          document.getElementById("viewAdmin").style.display = "block";
+          renderAdmin();
+        }
+      }
+    }
+
+    function unlockAdmin() {
+      const inp = document.getElementById("adminPinInput");
+      const pin = (inp.value || "").trim();
+      if (!pin) {
+        showToast("أدخل كلمة السر أولاً", true);
+        return;
+      }
+      if (pin !== appState.adminPin) {
+        showToast("❌ كلمة السر غير صحيحة", true);
+        inp.value = "";
+        inp.focus();
+        return;
+      }
+      inp.value = "";
+      setAdminPin(pin);
+      showToast("✅ تم فتح شاشة الإدارة");
+      switchMode("admin");
+    }
+
+    function lockAdmin() {
+      setAdminPin("");
+      editingOrderDraft = null;
+      lastPendingCount = null;
+      closeQrModal();
+      showToast("🔒 تم قفل شاشة الإدارة");
+      switchMode("admin");
+    }
+
+    async function changeAdminPin() {
+      const newPin = prompt("أدخل كلمة سر الإدارة الجديدة (4 أرقام أو حروف على الأقل):");
+      if (newPin === null) return;
+      const trimmed = newPin.trim();
+      if (trimmed.length < 4) {
+        showToast("كلمة السر قصيرة جداً (الحد الأدنى 4 خانات)", true);
+        return;
+      }
+      const ok = await mutateState(state => {
+        state.adminPin = trimmed;
+      });
+      if (ok) {
+        setAdminPin(trimmed);
+        showToast("✅ تم تغيير كلمة سر الإدارة بنجاح");
+      }
+    }
+
+    function switchAdminTab(tab) {
+      currentAdminTab = tab;
+      ["pending", "completed", "stock", "reps"].forEach(t => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        document.getElementById("adminTab" + cap).style.display = t === tab ? "block" : "none";
+        document.getElementById("tab" + cap).classList.toggle("active", t === tab);
+      });
+      renderAdmin();
+    }
+
+    function getReservedQtyFrom(state, productId, excludeOrderId = null) {
+      let sum = 0;
+      state.orders.forEach(o => {
+        if (o.status === "pending" && o.id !== excludeOrderId) {
+          o.items.forEach(it => { if (it.productId === productId) sum += it.qty; });
+        }
+      });
+      return sum;
+    }
+
+    function renderAll() {
+      if (currentMode === "rep") renderRep();
+      else if (isAdminUnlocked()) renderAdmin();
+      else switchMode("admin");
+    }
+
+    // ==================== تصدير Excel (CSV) ====================
+    function toCsvRow(cells) {
+      return cells.map(val => {
+        const str = String(val === null || val === undefined ? "" : val);
+        return `"${str.replace(/"/g, '""')}"`;
+      }).join(",");
+    }
+
+    function downloadCsvFile(filename, rows) {
+      const csvContent = "\uFEFF" + rows.map(toCsvRow).join("\r\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", filename);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+
+    function getTodayStamp() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function exportSalesCsv() {
+      const completed = appState.orders.filter(o => o.status === "completed");
+      if (completed.length === 0) {
+        showToast("لا توجد مبيعات محصّلة لتصديرها بعد", true);
+        return;
+      }
+
+      const rows = [
+        ["رقم الأوردر", "تاريخ ووقت التحصيل", "اسم الزبون", "رقم التليفون", "المندوب البائع", "تفاصيل الأصناف", "إجمالي القطع", "المبلغ المحصل (ج.م)", "عمولة المندوب (ج.م)"]
+      ];
+
+      let totalPiecesSum = 0, totalAmountSum = 0, totalCommSum = 0;
+
+      completed.forEach(o => {
+        const pieces = o.items.reduce((s, i) => s + i.qty, 0);
+        const comm = o.commissionEarned || 0;
+        const itemsText = o.items.map(i => `${i.productName} (${i.qty} × ${i.price})`).join(" | ");
+
+        totalPiecesSum += pieces;
+        totalAmountSum = round2(totalAmountSum + o.totalAmount);
+        totalCommSum = round2(totalCommSum + comm);
+
+        rows.push([
+          `#${o.orderNumber}`,
+          o.completedAt || o.createdAt,
+          o.customerName,
+          o.customerPhone || "بدون رقم",
+          o.repName,
+          itemsText,
+          pieces,
+          o.totalAmount,
+          comm
+        ]);
+      });
+
+      rows.push([]);
+      rows.push(["الإجمالي الكلي", "", "", "", "", `${completed.length} فاتورة محصلة`, totalPiecesSum, totalAmountSum, totalCommSum]);
+
+      downloadCsvFile(`كشف_المبيعات_${getTodayStamp()}.csv`, rows);
+      showToast("✅ تم تحميل ملف كشف المبيعات بنجاح");
+    }
+
+    function exportRepsCsv() {
+      if (appState.reps.length === 0) {
+        showToast("لا يوجد مندوبون مسجلون للتصدير", true);
+        return;
+      }
+
+      const completed = appState.orders.filter(o => o.status === "completed");
+      const wds = appState.withdrawals || [];
+
+      const rows = [
+        ["أولاً: ملخص حسابات المندوبين والعمولات والمسحوبات"],
+        ["اسم المندوب", "نظام العمولة", "قيمة العمولة", "عدد الأوردرات المحصلة", "إجمالي القطع المباعة", "إجمالي المبيعات المحصلة (ج.م)", "إجمالي العمولات المستحقة (ج.م)", "إجمالي المسحوبات (ج.م)", "صافي المستحق للمندوب (ج.م)"]
+      ];
+
+      let sumOrders = 0, sumPieces = 0, sumSales = 0, sumComm = 0, sumWd = 0, sumNet = 0;
+
+      appState.reps.forEach(r => {
+        const repCompleted = completed.filter(o => o.repId === r.id);
+        const repPieces = repCompleted.reduce((s, o) => s + o.items.reduce((acc, i) => acc + i.qty, 0), 0);
+        const repSales = round2(repCompleted.reduce((s, o) => s + o.totalAmount, 0));
+        const repComm = round2(repCompleted.reduce((s, o) => s + (o.commissionEarned || 0), 0));
+        const repWd = round2(wds.filter(w => w.repId === r.id).reduce((s, w) => s + w.amount, 0));
+        const netDue = round2(repComm - repWd);
+
+        sumOrders += repCompleted.length;
+        sumPieces += repPieces;
+        sumSales = round2(sumSales + repSales);
+        sumComm = round2(sumComm + repComm);
+        sumWd = round2(sumWd + repWd);
+        sumNet = round2(sumNet + netDue);
+
+        rows.push([
+          r.name,
+          r.commissionType === "per_piece" ? "مبلغ ثابت للقطعة" : "نسبة مئوية (%)",
+          r.commissionType === "per_piece" ? `${r.commissionValue} ج.م` : `${r.commissionValue}%`,
+          repCompleted.length,
+          repPieces,
+          repSales,
+          repComm,
+          repWd,
+          netDue
+        ]);
+      });
+
+      rows.push(["الإجمالي الكلي", "", "", sumOrders, sumPieces, sumSales, sumComm, sumWd, sumNet]);
+
+      if (wds.length > 0) {
+        rows.push([]);
+        rows.push([]);
+        rows.push(["ثانياً: سجل حركات المسحوبات والسُلف التفصيلي"]);
+        rows.push(["التاريخ والوقت", "اسم المندوب", "المبلغ المسحوب (ج.م)", "البيان / الملاحظة"]);
+        wds.forEach(w => {
+          rows.push([w.createdAt, w.repName, w.amount, w.note]);
+        });
+      }
+
+      downloadCsvFile(`حسابات_المندوبين_${getTodayStamp()}.csv`, rows);
+      showToast("✅ تم تحميل ملف حسابات المندوبين بنجاح");
+    }
+
+    function exportStockCsv() {
+      if (appState.products.length === 0) {
+        showToast("المخزن فارغ حالياً", true);
+        return;
+      }
+
+      const rows = [
+        ["اسم الصنف", "سعر الجملة (ج.م)", "الرصيد الفعلي بالمخزن", "محجوز بأوردرات معلقة", "المتاح للبيع", "إجمالي قيمة الرصيد الفعلي (ج.م)"]
+      ];
+
+      let totalActual = 0, totalReserved = 0, totalAvail = 0, totalValue = 0;
+
+      appState.products.forEach(p => {
+        const resv = getReservedQtyFrom(appState, p.id);
+        const avail = p.stock - resv;
+        const val = round2(p.stock * p.price);
+
+        totalActual += p.stock;
+        totalReserved += resv;
+        totalAvail += avail;
+        totalValue = round2(totalValue + val);
+
+        rows.push([p.name, p.price, p.stock, resv, avail, val]);
+      });
+
+      rows.push([]);
+      rows.push(["الإجمالي", "", totalActual, totalReserved, totalAvail, totalValue]);
+
+      downloadCsvFile(`جرد_المخزن_${getTodayStamp()}.csv`, rows);
+      showToast("✅ تم تحميل ملف جرد المخزن بنجاح");
+    }
+
+    // ==================== شاشة المندوب ====================
+    function saveSelectedRep() {
+      localStorage.setItem("selectedRepId", document.getElementById("repSelect").value);
+      renderRepOrders();
+    }
+
+    function renderRep() {
+      const repSel = document.getElementById("repSelect");
+      const savedRep = localStorage.getItem("selectedRepId");
+      const currentVal = repSel.value || savedRep;
+
+      repSel.innerHTML = appState.reps.map(r =>
+        `<option value="${r.id}">${esc(r.name)}</option>`
+      ).join("");
+      if (currentVal && appState.reps.some(r => r.id === currentVal)) {
+        repSel.value = currentVal;
+      }
+
+      const prodSel = document.getElementById("prodSelect");
+      const prevProd = prodSel.value;
+      prodSel.innerHTML = appState.products.map(p => {
+        const avail = p.stock - getReservedQtyFrom(appState, p.id);
+        return `<option value="${p.id}">${esc(p.name)} — (${p.price} ج.م | متاح: ${avail})</option>`;
+      }).join("");
+      if (prevProd && appState.products.some(p => p.id === prevProd)) {
+        prodSel.value = prevProd;
+      }
+
+      renderCart();
+      renderRepOrders();
+    }
+
+    function addToCart() {
+      const prodId = document.getElementById("prodSelect").value;
+      const qty = parseInt(document.getElementById("prodQty").value, 10);
+      const prod = appState.products.find(p => p.id === prodId);
+
+      if (!prod || !qty || qty <= 0) {
+        showToast("أدخل كمية صحيحة", true);
+        return;
+      }
+
+      const avail = prod.stock - getReservedQtyFrom(appState, prod.id);
+      const existing = cart.find(c => c.productId === prodId);
+      const totalRequested = qty + (existing ? existing.qty : 0);
+
+      if (totalRequested > avail) {
+        showToast(`المتاح بالمخزن ${avail} قطعة فقط`, true);
+        return;
+      }
+
+      if (existing) existing.qty += qty;
+      else cart.push({ productId: prod.id, name: prod.name, price: prod.price, qty });
+
+      document.getElementById("prodQty").value = "";
+      renderCart();
+    }
+
+    function removeFromCart(idx) {
+      cart.splice(idx, 1);
+      renderCart();
+    }
+
+    function renderCart() {
+      const box = document.getElementById("cartContainer");
+      if (cart.length === 0) {
+        box.style.display = "none";
+        return;
+      }
+      box.style.display = "block";
+      let total = 0;
+      document.getElementById("cartBody").innerHTML = cart.map((item, i) => {
+        const sub = item.qty * item.price;
+        total += sub;
+        return `
+          <tr>
+            <td><strong>${esc(item.name)}</strong></td>
+            <td>${item.qty}</td>
+            <td>${item.price} ج.م</td>
+            <td><strong>${sub.toLocaleString()} ج.م</strong></td>
+            <td><button class="btn btn-danger" style="padding:4px 10px;" onclick="removeFromCart(${i})">حذف</button></td>
+          </tr>
+        `;
+      }).join("");
+      document.getElementById("cartTotal").textContent = total.toLocaleString() + " ج.م";
+    }
+
+    async function submitOrder() {
+      const repId = document.getElementById("repSelect").value;
+      const customerName = document.getElementById("custName").value.trim();
+      const customerPhone = document.getElementById("custPhone").value.trim();
+
+      if (!customerName) { showToast("اكتب اسم الزبون أولاً", true); return; }
+      if (cart.length === 0) { showToast("أضف صنف واحد على الأقل", true); return; }
+
+      const draftItems = JSON.parse(JSON.stringify(cart));
+      const ok = await mutateState(state => {
+        const rep = state.reps.find(r => r.id === repId);
+        if (!rep) return "يرجى اختيار المندوب";
+
+        const validatedItems = [];
+        let totalAmount = 0;
+        let totalPieces = 0;
+
+        for (const item of draftItems) {
+          const prod = state.products.find(p => p.id === item.productId);
+          if (!prod) return "أحد الأصناف غير موجود بالمخزن";
+          const avail = prod.stock - getReservedQtyFrom(state, prod.id);
+          if (item.qty > avail) {
+            return `الكمية المطلوبة من (${prod.name}) أكبر من المتاح بالمخزن (${avail})`;
+          }
+          const lineTotal = round2(item.qty * prod.price);
+          totalAmount = round2(totalAmount + lineTotal);
+          totalPieces += item.qty;
+          validatedItems.push({
+            productId: prod.id,
+            productName: prod.name,
+            price: prod.price,
+            qty: item.qty,
+            lineTotal
+          });
+        }
+
+        const orderNum = state.orders.length + 1001;
+        state.orders.unshift({
+          id: "ord_" + Date.now(),
+          orderNumber: orderNum,
+          repId: rep.id,
+          repName: rep.name,
+          customerName,
+          customerPhone,
+          items: validatedItems,
+          totalAmount,
+          totalPieces,
+          commissionEarned: 0,
+          status: "pending",
+          createdAt: formatNow(),
+          completedAt: null
+        });
+      });
+
+      if (ok) {
+        cart = [];
+        document.getElementById("custName").value = "";
+        document.getElementById("custPhone").value = "";
+        renderCart();
+        showToast("✅ تم إرسال الأوردر للإدارة أونلاين بنجاح");
+      }
+    }
+
+    function renderRepOrders() {
+      const repId = document.getElementById("repSelect").value;
+      const myOrders = appState.orders.filter(o => o.repId === repId && o.status !== "cancelled");
+      const container = document.getElementById("repOrdersList");
+
+      if (myOrders.length === 0) {
+        container.innerHTML = `<p style="color:var(--muted);">لا توجد أوردرات مسجلة لهذا المندوب بعد.</p>`;
+        return;
+      }
+
+      container.innerHTML = myOrders.map(o => `
+        <div style="padding:12px; border:1px solid var(--border); border-radius:10px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <strong>${esc(o.customerName)}</strong> <span style="color:var(--muted); font-size:13px;">(${esc(o.customerPhone) || "بدون رقم"})</span>
+            <div style="font-size:13px; color:var(--muted); margin-top:4px;">
+              ${o.items.map(i => `${esc(i.productName)} × ${i.qty}`).join(" | ")}
+            </div>
+          </div>
+          <div style="text-align:left;">
+            <div style="font-weight:800; color:var(--primary);">${o.totalAmount.toLocaleString()} ج.م</div>
+            <span class="badge ${o.status === 'pending' ? 'badge-pending' : 'badge-completed'}">
+              ${o.status === 'pending' ? 'في انتظار التحصيل' : 'تم التسليم والتحصيل'}
+            </span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // ==================== شاشة الإدارة ====================
+    function copyWifiUrl() {
+      const url = getRepShareUrl();
+      navigator.clipboard.writeText(url);
+      showToast("تم نسخ رابط المندوبين أونلاين");
+    }
+
+    function updateTopStatsOnly() {
+      updateQrCodes();
+
+      const pending = appState.orders.filter(o => o.status === "pending");
+      const completed = appState.orders.filter(o => o.status === "completed");
+      const totalRev = completed.reduce((acc, o) => acc + o.totalAmount, 0);
+      const totalComm = completed.reduce((acc, o) => acc + (o.commissionEarned || 0), 0);
+      const totalWd = (appState.withdrawals || []).reduce((acc, w) => acc + w.amount, 0);
+      const totalStock = appState.products.reduce((acc, p) => acc + p.stock, 0);
+
+      document.getElementById("statPending").textContent = pending.length;
+      document.getElementById("statRevenue").textContent = totalRev.toLocaleString() + " ج.م";
+      document.getElementById("statNetComm").textContent = round2(totalComm - totalWd).toLocaleString() + " ج.م";
+      document.getElementById("statStock").textContent = totalStock.toLocaleString();
+    }
+
+    function renderAdmin() {
+      updateTopStatsOnly();
+
+      const pending = appState.orders.filter(o => o.status === "pending");
+      const completed = appState.orders.filter(o => o.status === "completed");
+
+      const q = (document.getElementById("adminSearch").value || "").trim().toLowerCase();
+      const filtered = pending.filter(o =>
+        o.customerName.toLowerCase().includes(q) ||
+        (o.customerPhone && o.customerPhone.includes(q)) ||
+        o.repName.toLowerCase().includes(q)
+      );
+
+      const pendingBox = document.getElementById("pendingOrdersList");
+      if (filtered.length === 0) {
+        pendingBox.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">لا توجد أوردرات معلقة مطابقة للبحث حالياً.</div>`;
+      } else {
+        pendingBox.innerHTML = filtered.map(o => {
+          const isEditing = editingOrderDraft && editingOrderDraft.id === o.id;
+          return `
+            <div class="order-card">
+              <div class="order-header">
+                <div>
+                  <div class="customer-big">👤 ${esc(o.customerName)} <span style="font-size:15px; color:var(--muted); font-weight:600;">(${esc(o.customerPhone) || "بدون رقم"})</span></div>
+                  <div style="margin-top:6px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <span class="badge badge-rep">🧑‍💼 البائع: ${esc(o.repName)}</span>
+                    <span style="font-size:12px; color:var(--muted);">أوردر #${o.orderNumber} • ${o.createdAt}</span>
+                  </div>
+                </div>
+                <div style="text-align:left;">
+                  <div style="font-size:12px; color:var(--muted);">المطلوب تحصيله (${o.items.reduce((s,i)=>s+i.qty,0)} قطعة)</div>
+                  <div class="total-big">${o.totalAmount.toLocaleString()} ج.م</div>
+                </div>
+              </div>
+
+              ${isEditing ? renderOrderEditForm() : `
+                <table>
+                  <thead>
+                    <tr>
+                      <th>الصنف</th>
+                      <th>الكمية</th>
+                      <th>سعر الوحدة</th>
+                      <th>الإجمالي</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${o.items.map(it => `
+                      <tr>
+                        <td><strong>${esc(it.productName)}</strong></td>
+                        <td><strong>${it.qty}</strong></td>
+                        <td>${it.price} ج.م</td>
+                        <td>${it.lineTotal.toLocaleString()} ج.م</td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+
+                <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap;">
+                  <button class="btn btn-success" onclick="completeOrder('${o.id}')">✅ تأكيد التسليم وتحصيل ${o.totalAmount.toLocaleString()} ج.م</button>
+                  <button class="btn btn-warning" onclick="startEditOrder('${o.id}')">✏️ تعديل الأوردر</button>
+                  <button class="btn btn-outline" onclick="printOrder('${o.id}')">🖨️ طباعة فاتورة</button>
+                  <button class="btn btn-danger" onclick="cancelOrder('${o.id}')">إلغاء الأوردر</button>
+                </div>
+              `}
+            </div>
+          `;
+        }).join("");
+      }
+
+      const compBox = document.getElementById("completedOrdersList");
+      if (completed.length === 0) {
+        compBox.innerHTML = `<p style="color:var(--muted);">لم يتم تحصيل أي أوردرات بعد.</p>`;
+      } else {
+        compBox.innerHTML = `
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>رقم الأوردر</th>
+                  <th>الزبون</th>
+                  <th>المندوب</th>
+                  <th>الأصناف</th>
+                  <th>المبلغ المحصل</th>
+                  <th>عمولة المندوب</th>
+                  <th>وقت التحصيل</th>
+                  <th>طباعة</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${completed.map(o => `
+                  <tr>
+                    <td>#${o.orderNumber}</td>
+                    <td><strong>${esc(o.customerName)}</strong><br><small>${esc(o.customerPhone)}</small></td>
+                    <td><span class="badge badge-rep">${esc(o.repName)}</span></td>
+                    <td>${o.items.map(i => `${esc(i.productName)} (${i.qty})`).join("، ")}</td>
+                    <td><strong style="color:var(--success);">${o.totalAmount.toLocaleString()} ج.م</strong></td>
+                    <td>${(o.commissionEarned || 0).toLocaleString()} ج.م</td>
+                    <td>${o.completedAt || o.createdAt}</td>
+                    <td><button class="btn btn-outline" style="padding:5px 10px; font-size:12px;" onclick="printOrder('${o.id}')">🖨️ فاتورة</button></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      document.getElementById("stockTableBody").innerHTML = appState.products.map(p => {
+        const resv = getReservedQtyFrom(appState, p.id);
+        const avail = p.stock - resv;
+        return `
+          <tr>
+            <td><strong>${esc(p.name)}</strong></td>
+            <td>${p.price} ج.م</td>
+            <td>${p.stock.toLocaleString()}</td>
+            <td style="color:var(--warning);">${resv.toLocaleString()}</td>
+            <td><strong style="color:var(--primary);">${avail.toLocaleString()}</strong></td>
+            <td>
+              <button class="btn btn-outline" style="padding:6px 12px; font-size:13px;" onclick="restockProduct('${p.id}', '${esc(p.name)}')">+ تزويد كمية</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      const wdSel = document.getElementById("wdRepSelect");
+      const prevWdRep = wdSel.value;
+      wdSel.innerHTML = appState.reps.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join("");
+      if (prevWdRep && appState.reps.some(r => r.id === prevWdRep)) wdSel.value = prevWdRep;
+
+      document.getElementById("repsTableBody").innerHTML = appState.reps.map(r => {
+        const repCompleted = completed.filter(o => o.repId === r.id);
+        const repPieces = repCompleted.reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.qty, 0), 0);
+        const repSales = repCompleted.reduce((sum, o) => sum + o.totalAmount, 0);
+        const repComm = repCompleted.reduce((sum, o) => sum + (o.commissionEarned || 0), 0);
+        const repWd = (appState.withdrawals || []).filter(w => w.repId === r.id).reduce((sum, w) => sum + w.amount, 0);
+        const netDue = round2(repComm - repWd);
+
+        const commLabel = r.commissionType === "per_piece"
+          ? `${r.commissionValue} ج.م / قطعة`
+          : `${r.commissionValue}% من المبيعات`;
+
+        return `
+          <tr>
+            <td><strong>${esc(r.name)}</strong></td>
+            <td><span class="badge badge-rep">${commLabel}</span></td>
+            <td>${repPieces.toLocaleString()}</td>
+            <td>${repSales.toLocaleString()} ج.م</td>
+            <td style="color:var(--primary); font-weight:700;">${repComm.toLocaleString()} ج.م</td>
+            <td style="color:var(--warning); font-weight:700;">${repWd.toLocaleString()} ج.م</td>
+            <td>
+              <strong style="color:${netDue >= 0 ? 'var(--success)' : 'var(--danger)'}; font-size:15px;">
+                ${netDue.toLocaleString()} ج.م
+              </strong>
+            </td>
+            <td style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-outline" style="padding:5px 10px; font-size:12px;" onclick="editRepCommission('${r.id}', '${esc(r.name)}', '${r.commissionType}', ${r.commissionValue})">تعديل العمولة</button>
+              <button class="btn btn-danger" style="padding:5px 10px; font-size:12px;" onclick="deleteRep('${r.id}')">حذف</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      const wdBox = document.getElementById("withdrawalsList");
+      const wds = appState.withdrawals || [];
+      if (wds.length === 0) {
+        wdBox.innerHTML = `<p style="color:var(--muted);">لا توجد مسحوبات مسجلة حتى الآن.</p>`;
+      } else {
+        wdBox.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>المندوب</th>
+                <th>المبلغ</th>
+                <th>البيان / الملاحظة</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${wds.map(w => `
+                <tr>
+                  <td>${w.createdAt}</td>
+                  <td><strong>${esc(w.repName)}</strong></td>
+                  <td><strong style="color:var(--danger);">${w.amount.toLocaleString()} ج.م</strong></td>
+                  <td>${esc(w.note)}</td>
+                  <td><button class="btn btn-danger" style="padding:4px 9px; font-size:12px;" onclick="deleteWithdrawal('${w.id}')">حذف</button></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `;
+      }
+    }
+
+    // ==================== تعديل الأوردر ====================
+    function startEditOrder(orderId) {
+      const order = appState.orders.find(o => o.id === orderId);
+      if (!order) return;
+      editingOrderDraft = JSON.parse(JSON.stringify(order));
+      renderAdmin();
+    }
+
+    function cancelEditOrder() {
+      editingOrderDraft = null;
+      renderAdmin();
+    }
+
+    function updateDraftQty(idx, val) {
+      const qty = parseInt(val, 10);
+      if (!qty || qty <= 0) return;
+      editingOrderDraft.items[idx].qty = qty;
+      editingOrderDraft.items[idx].lineTotal = round2(qty * editingOrderDraft.items[idx].price);
+      renderAdmin();
+    }
+
+    function removeDraftItem(idx) {
+      if (editingOrderDraft.items.length <= 1) {
+        showToast("يجب بقاء صنف واحد على الأقل في الأوردر", true);
+        return;
+      }
+      editingOrderDraft.items.splice(idx, 1);
+      renderAdmin();
+    }
+
+    function addDraftItem() {
+      const pid = document.getElementById("editAddProdSel").value;
+      const qty = parseInt(document.getElementById("editAddProdQty").value, 10);
+      const prod = appState.products.find(p => p.id === pid);
+      if (!prod || !qty || qty <= 0) {
+        showToast("اختر الصنف وأدخل كمية صحيحة", true);
+        return;
+      }
+      const existing = editingOrderDraft.items.find(i => i.productId === pid);
+      if (existing) {
+        existing.qty += qty;
+        existing.lineTotal = round2(existing.qty * existing.price);
+      } else {
+        editingOrderDraft.items.push({
+          productId: prod.id,
+          productName: prod.name,
+          price: prod.price,
+          qty: qty,
+          lineTotal: round2(qty * prod.price)
+        });
+      }
+      renderAdmin();
+    }
+
+    function renderOrderEditForm() {
+      const d = editingOrderDraft;
+      const draftTotal = d.items.reduce((s, i) => s + i.qty * i.price, 0);
+
+      return `
+        <div class="edit-box">
+          <h4 style="margin:0 0 12px 0; color:var(--navy);">✏️ تعديل بيانات وأصناف الأوردر #${d.orderNumber}</h4>
+          <div class="grid-3" style="margin-bottom:12px;">
+            <div>
+              <label>اسم الزبون</label>
+              <input type="text" value="${esc(d.customerName)}" oninput="editingOrderDraft.customerName = this.value" />
+            </div>
+            <div>
+              <label>رقم التليفون</label>
+              <input type="text" value="${esc(d.customerPhone)}" oninput="editingOrderDraft.customerPhone = this.value" />
+            </div>
+            <div>
+              <label>المندوب</label>
+              <select onchange="editingOrderDraft.repId = this.value">
+                ${appState.reps.map(r => `<option value="${r.id}" ${r.id === d.repId ? 'selected' : ''}>${esc(r.name)}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>الصنف</th>
+                <th>الكمية الجديدة</th>
+                <th>السعر</th>
+                <th>الإجمالي</th>
+                <th>حذف</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${d.items.map((it, idx) => `
+                <tr>
+                  <td><strong>${esc(it.productName)}</strong></td>
+                  <td style="max-width:120px;">
+                    <input type="number" min="1" value="${it.qty}" onchange="updateDraftQty(${idx}, this.value)" />
+                  </td>
+                  <td>${it.price} ج.م</td>
+                  <td><strong>${(it.qty * it.price).toLocaleString()} ج.م</strong></td>
+                  <td><button class="btn btn-danger" style="padding:5px 10px;" onclick="removeDraftItem(${idx})">✕</button></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+
+          <div class="grid-3" style="margin-top:12px; align-items:end; background:#fff; padding:10px; border-radius:10px; border:1px dashed var(--border);">
+            <div>
+              <label>إضافة صنف للأوردر</label>
+              <select id="editAddProdSel">
+                ${appState.products.map(p => {
+                  const avail = p.stock - getReservedQtyFrom(appState, p.id, d.id);
+                  return `<option value="${p.id}">${esc(p.name)} (متاح: ${avail})</option>`;
+                }).join("")}
+              </select>
+            </div>
+            <div>
+              <label>الكمية</label>
+              <input type="number" id="editAddProdQty" min="1" placeholder="الكمية" />
+            </div>
+            <div>
+              <button class="btn btn-outline btn-block" onclick="addDraftItem()">+ إضافة الصنف</button>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; flex-wrap:wrap; gap:10px;">
+            <strong style="font-size:17px; color:var(--primary);">الإجمالي بعد التعديل: ${draftTotal.toLocaleString()} ج.م</strong>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-success" onclick="saveEditedOrder()">💾 حفظ التعديلات</button>
+              <button class="btn btn-outline" onclick="cancelEditOrder()">إلغاء التعديل</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function saveEditedOrder() {
+      const d = JSON.parse(JSON.stringify(editingOrderDraft));
+      const ok = await mutateState(state => {
+        const order = state.orders.find(o => o.id === d.id);
+        if (!order || order.status !== "pending") return "الأوردر غير موجود أو تم تحصيله بالفعل";
+        const rep = state.reps.find(r => r.id === d.repId);
+        if (!rep || !d.customerName.trim() || d.items.length === 0) return "بيانات غير مكتملة";
+
+        const merged = {};
+        for (const it of d.items) {
+          if (!it.qty || it.qty <= 0) return "كمية غير صحيحة";
+          merged[it.productId] = (merged[it.productId] || 0) + it.qty;
+        }
+
+        const validated = [];
+        let totalAmount = 0;
+        let totalPieces = 0;
+
+        for (const [pid, qty] of Object.entries(merged)) {
+          const prod = state.products.find(p => p.id === pid);
+          if (!prod) return "صنف غير موجود بالمخزن";
+          const avail = prod.stock - getReservedQtyFrom(state, pid, d.id);
+          if (qty > avail) return `الكمية المطلوبة من (${prod.name}) أكبر من المتاح (${avail})`;
+
+          const lineTotal = round2(qty * prod.price);
+          totalAmount = round2(totalAmount + lineTotal);
+          totalPieces += qty;
+          validated.push({
+            productId: prod.id,
+            productName: prod.name,
+            price: prod.price,
+            qty,
+            lineTotal
+          });
+        }
+
+        order.repId = rep.id;
+        order.repName = rep.name;
+        order.customerName = d.customerName.trim();
+        order.customerPhone = (d.customerPhone || "").trim();
+        order.items = validated;
+        order.totalAmount = totalAmount;
+        order.totalPieces = totalPieces;
+      });
+
+      if (ok) {
+        editingOrderDraft = null;
+        showToast("✅ تم حفظ تعديلات الأوردر بنجاح");
+      }
+    }
+
+    // ==================== طباعة فاتورة واحدة ====================
+    function printOrder(orderId) {
+      const o = appState.orders.find(ord => ord.id === orderId);
+      if (!o) return;
+      const totalPieces = o.items.reduce((s, i) => s + i.qty, 0);
+      const statusText = o.status === "completed" ? "فاتورة بيع مسددة / بون تسليم مخزن" : "بيان حساب مبدئي (قيد التحصيل)";
+
+      document.getElementById("printArea").innerHTML = `
+        <div class="inv-box">
+          <div class="inv-head">
+            <div>
+              <h2 style="margin:0 0 6px 0;">فاتورة مبيعات الجملة وبون تسليم</h2>
+              <div style="font-size:14px;">${statusText}</div>
+            </div>
+            <div style="text-align:left;">
+              <div style="font-size:18px; font-weight:800;">رقم الأوردر: #${o.orderNumber}</div>
+              <div style="font-size:13px; margin-top:4px;">التاريخ: ${o.completedAt || o.createdAt}</div>
+            </div>
+          </div>
+
+          <div class="inv-grid">
+            <div><strong>اسم الزبون:</strong> ${esc(o.customerName)}</div>
+            <div><strong>رقم التليفون:</strong> ${esc(o.customerPhone) || "—"}</div>
+            <div><strong>المندوب البائع:</strong> ${esc(o.repName)}</div>
+            <div><strong>إجمالي عدد القطع:</strong> ${totalPieces.toLocaleString()} قطعة</div>
+          </div>
+
+          <table class="inv-table">
+            <thead>
+              <tr>
+                <th style="width:50px;">م</th>
+                <th>اسم الصنف</th>
+                <th>الكمية</th>
+                <th>سعر القطعة</th>
+                <th>الإجمالي</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${o.items.map((it, idx) => `
+                <tr>
+                  <td>${idx + 1}</td>
+                  <td><strong>${esc(it.productName)}</strong></td>
+                  <td><strong>${it.qty.toLocaleString()}</strong></td>
+                  <td>${it.price.toLocaleString()} ج.م</td>
+                  <td><strong>${it.lineTotal.toLocaleString()} ج.م</strong></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+
+          <div class="inv-totals">
+            الإجمالي المستحق: ${o.totalAmount.toLocaleString()} جنيه مصري
+          </div>
+
+          <div class="inv-sign">
+            <div>توقيع المندوب: ............................</div>
+            <div>توقيع أمين المخزن: ............................</div>
+            <div>توقيع المستلم: ............................</div>
+          </div>
+        </div>
+      `;
+
+      window.print();
+    }
+
+    // ==================== باقي العمليات ====================
+    async function completeOrder(orderId) {
+      const ok = await mutateState(state => {
+        const order = state.orders.find(o => o.id === orderId);
+        if (!order || order.status !== "pending") return "الأوردر غير موجود أو تم تحصيله بالفعل";
+
+        for (const item of order.items) {
+          const prod = state.products.find(p => p.id === item.productId);
+          if (prod) {
+            if (prod.stock < item.qty) return `رصيد المخزن غير كافٍ للصنف: ${prod.name}`;
+            prod.stock -= item.qty;
+          }
+        }
+
+        const totalPieces = order.items.reduce((s, i) => s + i.qty, 0);
+        order.totalPieces = totalPieces;
+
+        const rep = state.reps.find(r => r.id === order.repId);
+        let commission = 0;
+        if (rep) {
+          if (rep.commissionType === "per_piece") {
+            commission = round2(totalPieces * (rep.commissionValue || 0));
+          } else {
+            commission = round2(order.totalAmount * ((rep.commissionValue || 0) / 100));
+          }
+        }
+
+        order.commissionEarned = commission;
+        order.status = "completed";
+        order.completedAt = formatNow();
+      });
+
+      if (ok) showToast("✅ تم التحصيل وخصم المخزن وإضافة العمولة للمندوب");
+    }
+
+    async function cancelOrder(orderId) {
+      if (!confirm("هل أنت متأكد من إلغاء هذا الأوردر؟")) return;
+      const ok = await mutateState(state => {
+        const order = state.orders.find(o => o.id === orderId);
+        if (!order || order.status !== "pending") return "لا يمكن إلغاء هذا الأوردر";
+        order.status = "cancelled";
+      });
+      if (ok) showToast("تم إلغاء الأوردر");
+    }
+
+    async function addNewProduct() {
+      const name = document.getElementById("newProdName").value.trim();
+      const price = parseFloat(document.getElementById("newProdPrice").value || "0");
+      const stock = parseInt(document.getElementById("newProdStock").value || "-1", 10);
+      if (!name || price <= 0 || stock < 0) {
+        showToast("يرجى إدخال بيانات الصنف بشكل صحيح", true);
+        return;
+      }
+      const ok = await mutateState(state => {
+        state.products.push({
+          id: "prod_" + Date.now(),
+          name,
+          price,
+          stock
+        });
+      });
+      if (ok) {
+        document.getElementById("newProdName").value = "";
+        document.getElementById("newProdPrice").value = "";
+        document.getElementById("newProdStock").value = "";
+        showToast("✅ تم إضافة الصنف للمخزن");
+      }
+    }
+
+    async function restockProduct(productId, name) {
+      const qtyStr = prompt(`أدخل الكمية الجديدة المضافة إلى (${name}):`);
+      const addQty = parseInt(qtyStr || "0", 10);
+      if (!addQty || addQty <= 0) return;
+      const ok = await mutateState(state => {
+        const prod = state.products.find(p => p.id === productId);
+        if (!prod) return "الصنف غير موجود";
+        prod.stock += addQty;
+      });
+      if (ok) showToast("✅ تم تحديث رصيد المخزن");
+    }
+
+    async function addRep() {
+      const name = document.getElementById("newRepName").value.trim();
+      const commissionType = document.getElementById("newRepCommType").value;
+      const commissionValue = parseFloat(document.getElementById("newRepCommVal").value || "0");
+      if (!name || commissionValue < 0) {
+        showToast("اكتب اسم المندوب وقيمة عمولة صحيحة", true);
+        return;
+      }
+      const ok = await mutateState(state => {
+        state.reps.push({
+          id: "rep_" + Date.now(),
+          name,
+          commissionType,
+          commissionValue
+        });
+      });
+      if (ok) {
+        document.getElementById("newRepName").value = "";
+        document.getElementById("newRepCommVal").value = "";
+        showToast("✅ تم إضافة المندوب ونظام عمولته");
+      }
+    }
+
+    async function editRepCommission(repId, name, currentType, currentVal) {
+      const modeChoice = prompt(
+        `تعديل نظام عمولة (${name}):\nاكتب 1 للنسبة المئوية (%)\nاكتب 2 لمبلغ ثابت على القطعة (ج.م)`,
+        currentType === "per_piece" ? "2" : "1"
+      );
+      if (modeChoice !== "1" && modeChoice !== "2") return;
+      const newType = modeChoice === "2" ? "per_piece" : "percent";
+      const valStr = prompt(
+        newType === "per_piece" ? "أدخل مبلغ العمولة لكل قطعة (ج.م):" : "أدخل نسبة العمولة المئوية (%):",
+        String(currentVal)
+      );
+      if (valStr === null || isNaN(valStr) || parseFloat(valStr) < 0) return;
+
+      const ok = await mutateState(state => {
+        const rep = state.reps.find(r => r.id === repId);
+        if (!rep) return "المندوب غير موجود";
+        rep.commissionType = newType;
+        rep.commissionValue = parseFloat(valStr);
+      });
+      if (ok) showToast("✅ تم تحديث عمولة المندوب");
+    }
+
+    async function deleteRep(repId) {
+      if (!confirm("حذف هذا المندوب من القائمة؟")) return;
+      await mutateState(state => {
+        state.reps = state.reps.filter(r => r.id !== repId);
+      });
+    }
+
+    async function addWithdrawal() {
+      const repId = document.getElementById("wdRepSelect").value;
+      const amount = parseFloat(document.getElementById("wdAmount").value || "0");
+      const note = document.getElementById("wdNote").value.trim();
+      if (!repId || amount <= 0) {
+        showToast("اختر المندوب وأدخل مبلغ سحب صحيح", true);
+        return;
+      }
+      const ok = await mutateState(state => {
+        const rep = state.reps.find(r => r.id === repId);
+        if (!rep) return "المندوب غير موجود";
+        state.withdrawals.unshift({
+          id: "wd_" + Date.now(),
+          repId: rep.id,
+          repName: rep.name,
+          amount: round2(amount),
+          note: note || "مسحوبات نقدية",
+          createdAt: formatNow()
+        });
+      });
+      if (ok) {
+        document.getElementById("wdAmount").value = "";
+        document.getElementById("wdNote").value = "";
+        showToast("💸 تم تسجيل المسحوبات وخصمها من حساب المندوب");
+      }
+    }
+
+    async function deleteWithdrawal(withdrawalId) {
+      if (!confirm("هل تريد حذف حركة السحب هذه؟")) return;
+      const ok = await mutateState(state => {
+        state.withdrawals = state.withdrawals.filter(w => w.id !== withdrawalId);
+      });
+      if (ok) showToast("تم حذف حركة السحب");
+    }
+
+    switchMode(currentMode);
+    initFirebase();
+  </script>
+</body>
+</html>
